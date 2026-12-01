@@ -45,7 +45,7 @@ The path resolution goes through the same session query service the built-in *Op
 dsh plugin --profile desktop add link:/path/to/dsh-md-handoff
 ```
 
-`dsh plugin add` also records the package in the profile's `dsh.profile.bundles`; restart DSH afterwards.
+`dsh plugin add` also records the package in the profile's `dsh.profile.bundles`. The host half is live immediately; reload the UI (`⌘R`) or restart DSH so the button shows up.
 
 ## Limitations
 

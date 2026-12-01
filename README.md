@@ -55,7 +55,7 @@ dsh-md-handoff 把这一步收到卡片上：文件交付出来的地方，就�
 dsh plugin --profile desktop add link:/path/to/dsh-md-handoff
 ```
 
-`dsh plugin add` 会把包名一起写进 profile 的 `dsh.profile.bundles`；装上之后重启 DSH 生效。
+`dsh plugin add` 会把包名一起写进 profile 的 `dsh.profile.bundles`。装好后宿主侧即时生效；界面侧要刷新一次界面（`⌘R`）或重启 DSH，按钮才会出现。
 
 ### 从插件市场
 
