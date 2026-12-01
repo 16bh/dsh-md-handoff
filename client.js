@@ -2,13 +2,19 @@
  * Client half of the dsh-md-handoff plugin.
  *
  * Adds one configurable button to every Markdown delivery card: clicking it
- * hands the presented file path to the skill you configured, by sending a normal
- * prompt into the owning Session.
+ * hands the presented file path to a target you configured (a skill, a plain
+ * prompt, or both), by sending a normal prompt into the owning Session.
+ *
+ * Several targets share one split button, the same way the built-in "open"
+ * control shares its menu between applications.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-md-handoff',
   factory(require) {
     const React = require('react')
+    const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
+    const Menu = primitives.Menu
+    const IconChevronDownOutlineRegular = primitives.IconChevronDownOutlineRegular
     const { useCallback, useEffect, useMemo, useState } = React
     const h = React.createElement
 
@@ -18,40 +24,81 @@ window.__ModuleLoader__.load({
     const STATUS_MS = 4000
     const CACHE_LIMIT = 200
 
+    const SKILL_PROMPT = '请使用 {skill} 技能处理这个文件：{path}'
+    const PLAIN_PROMPT = '请处理这个文件：{path}'
+
     const DEFAULT_PREFS = {
-      label: '',
-      skill: '',
       extensions: 'md,markdown',
-      template: '请使用 {skill} 技能处理这个文件：{path}',
+      targets: [],
+      defaultTarget: '',
     }
 
     const CSS = [
-      '.dsh-mdh-action{display:inline-flex;align-items:center;gap:4px;height:24px;max-width:200px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;cursor:pointer;transition:background .12s ease,color .12s ease,border-color .12s ease}',
-      '.dsh-mdh-action:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l2)}',
-      '.dsh-mdh-action:disabled{cursor:default;opacity:.7}',
-      '.dsh-mdh-action[data-phase=sent]{color:var(--dsw-alias-label-tertiary)}',
-      '.dsh-mdh-action[data-phase=error]{color:var(--dsw-alias-state-error-primary)}',
+      '.dsh-mdh-split{display:inline-flex;align-items:stretch;box-sizing:border-box;height:24px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);border-radius:6px}',
+      '.dsh-mdh-split[data-phase=sending]{opacity:.7}',
+      '.dsh-mdh-main,.dsh-mdh-chevron{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;white-space:nowrap;cursor:pointer;transition:background .12s ease,color .12s ease}',
+      '.dsh-mdh-main{gap:4px;padding:0 7px;max-width:190px}',
+      '.dsh-mdh-chevron{padding:0 3px 0 4px;border-left:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}',
+      '.dsh-mdh-main:hover:not(:disabled),.dsh-mdh-chevron:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.dsh-mdh-main:disabled,.dsh-mdh-chevron:disabled{cursor:default}',
+      '.dsh-mdh-split[data-phase=sent] .dsh-mdh-main{color:var(--dsw-alias-label-tertiary)}',
+      '.dsh-mdh-split[data-phase=error] .dsh-mdh-main{color:var(--dsw-alias-state-error-primary)}',
       '.dsh-mdh-icon{flex:0 0 auto;display:inline-flex;color:inherit}',
       '.dsh-mdh-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dsh-mdh-settings{display:flex;flex-direction:column;gap:14px;max-width:560px;padding:4px 0 8px}',
+      '.dsh-mdh-menu-anchor{display:inline-flex;flex:none;align-self:center}',
+      '.dsh-mdh-settings{display:flex;flex-direction:column;gap:14px;max-width:620px;padding:4px 0 8px}',
       '.dsh-mdh-settings-title{margin:0;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.dsh-mdh-settings-intro{margin:0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
       '.dsh-mdh-field{display:flex;flex-direction:column;gap:6px}',
       '.dsh-mdh-field-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.dsh-mdh-input{width:100%;box-sizing:border-box;min-height:30px;padding:5px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.5}',
       '.dsh-mdh-input:focus{outline:none;border-color:var(--dsw-alias-border-l2)}',
-      '.dsh-mdh-textarea{min-height:60px;resize:vertical;font-family:inherit}',
+      '.dsh-mdh-textarea{min-height:54px;resize:vertical;font-family:inherit}',
       '.dsh-mdh-field-hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
       '.dsh-mdh-notice{padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}',
       '.dsh-mdh-preview{margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all}',
+      '.dsh-mdh-targets{display:flex;flex-direction:column;gap:10px}',
+      '.dsh-mdh-target{padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2)}',
+      '.dsh-mdh-target-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}',
+      '.dsh-mdh-target-head .dsh-mdh-input{min-height:26px;padding:2px 7px;font-size:12px;font-weight:600}',
+      '.dsh-mdh-target-body{display:flex;flex-direction:column;gap:8px}',
+      '.dsh-mdh-target-foot{display:flex;align-items:center;gap:6px;margin-top:8px}',
+      '.dsh-mdh-tag{flex:0 0 auto;white-space:nowrap;padding:1px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:16px}',
+      '.dsh-mdh-link{flex:0 0 auto;white-space:nowrap;border:0;background:none;padding:0 2px;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer}',
+      '.dsh-mdh-link:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}',
+      '.dsh-mdh-link[data-danger]:hover{color:var(--dsw-alias-state-error-primary)}',
+      '.dsh-mdh-spacer{flex:1 1 auto}',
     ].join('')
 
     /* ---------------------------------------------------------------- */
-    /* 配置：localStorage，四个字段，随输入即时保存                        */
+    /* 配置：localStorage；一组目标源，每个目标源一条提示词                */
     /* ---------------------------------------------------------------- */
 
     const prefListeners = new Set()
     let prefsCache = null
+
+    function nextTargetId() {
+      return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+    }
+
+    function normalizeTargets(value) {
+      if (!Array.isArray(value)) return []
+      const list = []
+      value.forEach(function (item) {
+        if (item === null || typeof item !== 'object') return
+        const skill = typeof item.skill === 'string' ? item.skill.trim() : ''
+        const label = typeof item.label === 'string' ? item.label.trim() : ''
+        const prompt = typeof item.prompt === 'string' ? item.prompt : ''
+        if (skill === '' && label === '' && prompt.trim() === '') return
+        list.push({
+          id: typeof item.id === 'string' && item.id !== '' ? item.id : nextTargetId(),
+          label: label || skill,
+          skill: skill,
+          prompt: prompt,
+        })
+      })
+      return list
+    }
 
     function readPrefs() {
       if (prefsCache !== null) return prefsCache
@@ -61,11 +108,30 @@ window.__ModuleLoader__.load({
       } catch (error) {
         stored = null
       }
-      const next = Object.assign({}, DEFAULT_PREFS)
-      if (stored !== null && typeof stored === 'object') {
-        Object.keys(DEFAULT_PREFS).forEach(function (key) {
-          if (typeof stored[key] === 'string') next[key] = stored[key]
-        })
+      const record = stored !== null && typeof stored === 'object' ? stored : {}
+      let targets = normalizeTargets(record.targets)
+      /* 旧版本只有一个 skill + 全局模板，读到时折叠成一个目标源 */
+      if (targets.length === 0) {
+        const legacySkill = typeof record.skill === 'string' ? record.skill.trim() : ''
+        const legacyLabel = typeof record.label === 'string' ? record.label.trim() : ''
+        if (legacySkill !== '' || legacyLabel !== '') {
+          targets = [{
+            id: nextTargetId(),
+            label: legacyLabel || legacySkill,
+            skill: legacySkill,
+            prompt: typeof record.template === 'string' ? record.template : '',
+          }]
+        }
+      }
+      const wanted = typeof record.defaultTarget === 'string' ? record.defaultTarget : ''
+      const next = {
+        extensions: typeof record.extensions === 'string' && record.extensions.trim() !== ''
+          ? record.extensions
+          : DEFAULT_PREFS.extensions,
+        targets: targets,
+        defaultTarget: targets.some(function (item) { return item.id === wanted })
+          ? wanted
+          : (targets.length > 0 ? targets[0].id : ''),
       }
       prefsCache = next
       return next
@@ -105,9 +171,12 @@ window.__ModuleLoader__.load({
     }
 
     function parseExtensions(raw) {
-      const list = String(raw || '').split(/[,;\s]+/).map(function (item) {
-        return item.replace(/^\./, '').toLowerCase()
-      }).filter(Boolean)
+      const list = String(raw || '')
+        .split(/[\s,;]+/)
+        .map(function (item) {
+          return item.replace(/^\./, '').toLowerCase()
+        })
+        .filter(Boolean)
       return list.length > 0 ? list : ['md', 'markdown']
     }
 
@@ -117,12 +186,21 @@ window.__ModuleLoader__.load({
       return extensions.indexOf(name.slice(dot + 1).toLowerCase()) >= 0
     }
 
-    function renderPrompt(template, values) {
-      const source = typeof template === 'string' && template !== '' ? template : DEFAULT_PREFS.template
-      return source
-        .replace(/{skill}/g, values.skill)
+    /* 目标源可以只写提示词，不配 skill；{skill} 落空时把多出来的空格收掉 */
+    function renderPrompt(target, values) {
+      const custom = target.prompt.trim()
+      /* 提示词里写了 {skill} 却没配 skill 时，退回默认句式，避免出现「请使用  技能」这种空洞 */
+      const usable = custom !== '' && (target.skill !== '' || custom.indexOf('{skill}') < 0)
+      const template = usable
+        ? target.prompt
+        : (target.skill !== '' ? SKILL_PROMPT : PLAIN_PROMPT)
+      return template
+        .replace(/{skill}/g, target.skill)
         .replace(/{path}/g, values.path)
         .replace(/{name}/g, values.name)
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/[ \t]+([，。；：、）])/g, '$1')
+        .trim()
     }
 
     function newRequestId() {
@@ -204,7 +282,7 @@ window.__ModuleLoader__.load({
     }
 
     /* ---------------------------------------------------------------- */
-    /* 卡片上的按钮                                                       */
+    /* 卡片上的按钮：主体 = 默认目标源，箭头 = 全部目标源                  */
     /* ---------------------------------------------------------------- */
 
     function UploadIcon() {
@@ -233,6 +311,7 @@ window.__ModuleLoader__.load({
       const [file, setFile] = useState(null)
       const [phase, setPhase] = useState('idle')
       const [error, setError] = useState('')
+      const [menuOpen, setMenuOpen] = useState(false)
 
       useEffect(function () {
         if (!available || typeof actionUrl !== 'string' || actionUrl === '') return undefined
@@ -260,110 +339,229 @@ window.__ModuleLoader__.load({
         return parseExtensions(prefs.extensions)
       }, [prefs.extensions])
 
-      const onClick = useCallback(function () {
-        if (phase === 'sending' || file === null) return
-        const text = renderPrompt(prefs.template, {
-          skill: prefs.skill,
-          path: file.path,
-          name: file.name,
-        })
+      const targets = prefs.targets
+      const primary = useMemo(function () {
+        const found = targets.filter(function (item) { return item.id === prefs.defaultTarget })[0]
+        return found || targets[0] || null
+      }, [targets, prefs.defaultTarget])
+
+      const run = useCallback(function (target) {
+        if (target === null || file === null || phase === 'sending') return
         setPhase('sending')
         setError('')
+        const text = renderPrompt(target, { path: file.path, name: file.name })
         props.handoff.send(props.sessionId, text).then(function () {
           setPhase('sent')
         }).catch(function (cause) {
           setPhase('error')
           setError(String(cause && cause.message ? cause.message : cause))
         })
-      }, [phase, file, prefs.template, prefs.skill, props.handoff, props.sessionId])
+      }, [file, phase, props.handoff, props.sessionId])
+
+      const choose = useCallback(function (id) {
+        const target = targets.filter(function (item) { return item.id === id })[0]
+        if (target === undefined) return
+        setMenuOpen(false)
+        writePrefs({ defaultTarget: target.id })
+        run(target)
+      }, [targets, run])
 
       if (!available) return null
-      /* 没配 skill 就没有可执行的动作，别在卡片上留一个点了没反应的按钮 */
-      if (prefs.skill === '') return null
+      if (targets.length === 0) return null
       if (file === null || !matchesExtension(file.name, extensions)) return null
+      if (primary === null) return null
 
+      const busy = phase === 'sending'
       const label = phase === 'sending'
         ? '发送中…'
         : phase === 'sent'
           ? '已发送'
           : phase === 'error'
             ? '重试'
-            : (prefs.label || prefs.skill)
+            : primary.label
       const title = phase === 'error'
         ? error
-        : '调用 ' + prefs.skill + ' 处理 ' + file.name
+        : '把 ' + file.name + ' 交给「' + primary.label + '」'
 
-      return h('button', {
-        type: 'button',
-        key: actionUrl,
-        className: 'dsh-mdh-action',
-        'data-phase': phase,
-        title: title,
-        disabled: phase === 'sending',
-        onClick: onClick,
-      },
-        h(UploadIcon, null),
-        h('span', { className: 'dsh-mdh-label' }, label),
+      const split = h('div', { className: 'dsh-mdh-split', 'data-phase': phase },
+        h('button', {
+          type: 'button',
+          className: 'dsh-mdh-main',
+          title: title,
+          disabled: busy,
+          onClick: function () { run(primary) },
+        },
+          h(UploadIcon, null),
+          h('span', { className: 'dsh-mdh-label' }, label),
+        ),
+        targets.length > 1
+          ? h('button', {
+            type: 'button',
+            className: 'dsh-mdh-chevron',
+            'aria-haspopup': 'menu',
+            'aria-expanded': menuOpen,
+            'aria-label': '选择托管目标',
+            title: '选择托管目标',
+            disabled: busy,
+            onClick: function () { setMenuOpen(function (value) { return !value }) },
+          }, h(IconChevronDownOutlineRegular, { size: 10 }))
+          : null,
       )
+
+      if (targets.length === 1) return h('div', { key: actionUrl }, split)
+
+      return h(Menu, {
+        key: actionUrl,
+        className: 'dsh-mdh-menu-anchor',
+        open: menuOpen && !busy,
+        autoFocus: true,
+        portal: true,
+        dense: true,
+        align: 'end',
+        onClose: function () { setMenuOpen(false) },
+        items: targets.map(function (item) {
+          return {
+            id: item.id,
+            icon: h(UploadIcon, null),
+            label: item.id === primary.id ? item.label + '（默认）' : item.label,
+          }
+        }),
+        onSelect: choose,
+        anchor: split,
+      })
     }
 
     /* ---------------------------------------------------------------- */
     /* 设置页                                                             */
     /* ---------------------------------------------------------------- */
 
+    function TargetEditor(props) {
+      const target = props.target
+      const primary = props.primary
+
+      function change(patch) {
+        props.onChange(Object.assign({}, target, patch))
+      }
+
+      return h('div', { className: 'dsh-mdh-target' },
+        h('div', { className: 'dsh-mdh-target-head' },
+          h('input', {
+            className: 'dsh-mdh-input',
+            type: 'text',
+            value: target.label,
+            placeholder: target.skill || '按钮文案，例如「发布到站点」',
+            onChange: function (event) { change({ label: event.target.value }) },
+          }),
+          primary
+            ? h('span', { className: 'dsh-mdh-tag' }, '默认')
+            : h('button', {
+              type: 'button',
+              className: 'dsh-mdh-link',
+              onClick: function () { props.onMakeDefault() },
+            }, '设为默认'),
+          h('span', { className: 'dsh-mdh-spacer' }),
+          h('button', {
+            type: 'button',
+            className: 'dsh-mdh-link',
+            'data-danger': '',
+            onClick: function () { props.onRemove() },
+          }, '删除'),
+        ),
+        h('div', { className: 'dsh-mdh-target-body' },
+          h('input', {
+            className: 'dsh-mdh-input',
+            type: 'text',
+            value: target.skill,
+            placeholder: '可选：skill 名称，例如 publish-notes',
+            onChange: function (event) { change({ skill: event.target.value }) },
+          }),
+          h('textarea', {
+            className: 'dsh-mdh-input dsh-mdh-textarea',
+            rows: 2,
+            value: target.prompt,
+            placeholder: target.skill !== '' ? SKILL_PROMPT : PLAIN_PROMPT,
+            onChange: function (event) { change({ prompt: event.target.value }) },
+          }),
+          h('span', { className: 'dsh-mdh-field-hint' },
+            '提示词支持 {skill}、{path}、{name}；不填就按换行上面的默认句式。'),
+        ),
+      )
+    }
+
     function SettingsSection() {
       const prefs = usePrefs()
+      const targets = prefs.targets
 
-      const configured = prefs.skill !== ''
-      const rows = [
-        { key: 'skill', title: '调用的 skill', hint: '点击后把文件交给哪个 skill，写 skill 名称（会话技能目录里的名字）', placeholder: '例如 your-skill-name' },
-        { key: 'label', title: '按钮文案', hint: '交付卡片上显示的按钮文字；留空则直接显示 skill 名称', placeholder: prefs.skill || '留空则显示 skill 名称' },
-        { key: 'extensions', title: '生效的扩展名', hint: '逗号分隔；不在列表里的文件卡片不会出现按钮', placeholder: DEFAULT_PREFS.extensions },
-        { key: 'template', title: '提示词模板', hint: '支持占位符 {skill}、{path}、{name}', placeholder: DEFAULT_PREFS.template, multiline: true },
-      ]
-
-      function change(key, value) {
-        const patch = {}
-        patch[key] = value
-        writePrefs(patch)
+      function patchTargets(next) {
+        const wanted = next.some(function (item) { return item.id === prefs.defaultTarget })
+          ? prefs.defaultTarget
+          : (next.length > 0 ? next[0].id : '')
+        writePrefs({ targets: next, defaultTarget: wanted })
       }
+
+      function addTarget() {
+        patchTargets(targets.concat([{
+          id: nextTargetId(),
+          label: '',
+          skill: '',
+          prompt: '',
+        }]))
+      }
+
+      const primary = targets.filter(function (item) { return item.id === prefs.defaultTarget })[0] || targets[0] || null
 
       return h('div', { className: 'dsh-mdh-settings' },
         h('h3', { className: 'dsh-mdh-settings-title' }, 'MD 托管按钮'),
         h('p', { className: 'dsh-mdh-settings-intro' },
-          '对话里每个 Markdown 交付卡片会多出一个按钮；点击后把该文件的路径按上面的模板发给指定 skill，走正常的一轮对话。'),
-        configured
+          '对话里每个 Markdown 交付卡片会多出一个按钮；点它就把文件路径按这条目标的提示词发给当前会话，走正常的一轮对话。配多个目标时，按钮右侧会出现箭头用来切换。'),
+        targets.length === 0
+          ? h('p', { className: 'dsh-mdh-field-hint dsh-mdh-notice' },
+            '还没有目标源：加一个之后，卡片上才会出现按钮。')
+          : null,
+        h('div', { className: 'dsh-mdh-targets' },
+          targets.map(function (target) {
+            return h(TargetEditor, {
+              key: target.id,
+              target: target,
+              primary: primary !== null && target.id === primary.id,
+              onChange: function (next) {
+                patchTargets(targets.map(function (item) { return item.id === next.id ? next : item }))
+              },
+              onMakeDefault: function () {
+                writePrefs({ defaultTarget: target.id })
+              },
+              onRemove: function () {
+                patchTargets(targets.filter(function (item) { return item.id !== target.id }))
+              },
+            })
+          }),
+        ),
+        h('div', null,
+          h('button', {
+            type: 'button',
+            className: 'dsh-mdh-link',
+            onClick: addTarget,
+          }, '+ 添加目标源'),
+        ),
+        h('label', { className: 'dsh-mdh-field' },
+          h('span', { className: 'dsh-mdh-field-title' }, '生效的扩展名'),
+          h('input', {
+            className: 'dsh-mdh-input',
+            type: 'text',
+            value: prefs.extensions,
+            placeholder: DEFAULT_PREFS.extensions,
+            onChange: function (event) { writePrefs({ extensions: event.target.value }) },
+          }),
+          h('span', { className: 'dsh-mdh-field-hint' }, '逗号分隔；不在列表里的文件卡片不会出现按钮。'),
+        ),
+        h('p', { className: 'dsh-mdh-field-hint' },
+          '配置保存在本机浏览器存储里，刷新页面后仍然保留。'),
+        primary === null
           ? null
-          : h('p', { className: 'dsh-mdh-field-hint dsh-mdh-notice' },
-            '还没填 skill：填上之后，卡片上才会出现按钮。'),
-        rows.map(function (row) {
-          const control = row.multiline
-            ? h('textarea', {
-              className: 'dsh-mdh-input dsh-mdh-textarea',
-              rows: 3,
-              value: prefs[row.key],
-              placeholder: row.placeholder,
-              onChange: function (event) { change(row.key, event.target.value) },
-            })
-            : h('input', {
-              className: 'dsh-mdh-input',
-              type: 'text',
-              value: prefs[row.key],
-              placeholder: row.placeholder,
-              onChange: function (event) { change(row.key, event.target.value) },
-            })
-          return h('label', { className: 'dsh-mdh-field', key: row.key },
-            h('span', { className: 'dsh-mdh-field-title' }, row.title),
-            control,
-            h('span', { className: 'dsh-mdh-field-hint' }, row.hint),
-          )
-        }),
-        h('p', { className: 'dsh-mdh-field-hint' }, '配置保存在本机浏览器存储里，刷新页面后仍然保留。'),
-        h('pre', { className: 'dsh-mdh-preview' }, renderPrompt(prefs.template, {
-          skill: prefs.skill || '<skill>',
-          path: '/path/to/report.md',
-          name: 'report.md',
-        })),
+          : h('pre', { className: 'dsh-mdh-preview' }, renderPrompt(primary, {
+            path: '/path/to/report.md',
+            name: 'report.md',
+          })),
       )
     }
 

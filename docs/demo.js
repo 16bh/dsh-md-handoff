@@ -13,12 +13,15 @@ const FILE_DIR = '/home/you/notes/'
 const ACTION_URL = 'demo/present.open?sessionId=demo-session&seq=2&index=0'
 const PREFS_KEY = 'dsh-md-handoff.prefs'
 
-/* 首次访问先铺一份示例配置，否则按钮会因为「没填 skill」而不渲染 */
+/* 首次访问先铺一份示例配置，否则按钮会因为「没有目标源」而不渲染 */
 const DEMO_PREFS = {
-  label: '发布到站点',
-  skill: 'publish-notes',
   extensions: 'md,markdown',
-  template: '请使用 {skill} 技能处理这个文件：{path}',
+  defaultTarget: 'demo-publish',
+  targets: [
+    { id: 'demo-publish', label: '发布到站点', skill: 'publish-notes', prompt: '' },
+    { id: 'demo-sync', label: '同步到文档库', skill: 'sync-docs', prompt: '' },
+    { id: 'demo-pr', label: '提交 PR', skill: '', prompt: '请把 {path} 这个改动整理成一个 PR 并发出去。' },
+  ],
 }
 const RESET_FLAG = 'dsh-md-handoff.demo-reset'
 if (window.localStorage.getItem(PREFS_KEY) === null && window.sessionStorage.getItem(RESET_FLAG) !== '1') {
@@ -124,8 +127,51 @@ const React = {
   useCallback: useCallback,
 }
 
+/**
+ * 插件用 primitives 里的 Menu 画下拉菜单；测试台没有 primitives，
+ * 这里给一个同形状的替代品：锚点 + 打开时的条目列表。
+ */
+function DemoMenu(props) {
+  return h('div', { className: 'demo-menu-anchor' },
+    props.anchor,
+    props.open
+      ? h('div', { className: 'demo-menu', role: 'menu' },
+        (props.items || []).map(function (item) {
+          return h('button', {
+            key: item.id,
+            type: 'button',
+            role: 'menuitem',
+            className: 'demo-menu-item',
+            onClick() {
+              props.onSelect(item.id)
+            },
+          }, item.icon || null, h('span', null, item.label))
+        }),
+      )
+      : null,
+  )
+}
+
+const primitives = {
+  Menu: DemoMenu,
+  IconChevronDownOutlineRegular(props) {
+    return h('svg', {
+      width: props && props.size ? props.size : 10,
+      height: props && props.size ? props.size : 10,
+      viewBox: '0 0 16 16',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 1.6,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      'aria-hidden': 'true',
+    }, h('path', { d: 'M4 6.2 8 10.2l4-4' }))
+  },
+}
+
 const plugin = definition.factory(function (id) {
   if (id === 'react') return React
+  if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
   throw new Error('demo 没有为 require("' + id + '") 准备替代实现')
 })
 
@@ -190,7 +236,7 @@ function App() {
       '页面加载的就是仓库里的 client.js：按钮和下面的设置页都由插件真实代码渲染。文件路径解析与发送被换成了桩，点击不会产生任何真实会话。'),
 
     h('h2', null, '交付文件卡片'),
-    h('p', { className: 'hint' }, '动作区最右边是插件加的按钮；左边两个是宿主内置按钮，仅作对照。'),
+    h('p', { className: 'hint' }, '动作区最右边是插件加的按钮；左边两个是宿主内置按钮，仅作对照。配了多个目标源时，按钮右侧会出现箭头。'),
     h('div', { className: 'card' },
       h('div', { className: 'card-icon' }, 'MD'),
       h('div', { className: 'card-body' },
@@ -244,12 +290,13 @@ function App() {
     h('div', { className: 'panel' }, h(settingsSlot.component, null)),
 
     h('h2', null, '最近一次发送'),
-    h('p', { className: 'hint' }, log.status === '' ? '还没点过按钮。' : log.status),
+    h('p', { className: 'hint' }, log.status === '' ? '还没点过按钮。点按钮用默认目标源，点箭头可以换一个。' : log.status),
     h('pre', { className: 'log' }, log.prompt === '' ? '（空）' : log.prompt),
 
     h('footer', null,
       h('div', null, '按钮四种状态：默认文案 → 发送中… → 已发送（4 秒后复位）；失败时显示「重试」，鼠标悬停可看错误原因。'),
-      h('div', null, '首次打开时铺了一份示例配置（skill 是虚构的 publish-notes），所以按钮默认就在；改设置或点「重置配置并刷新」可回到这个状态。'),
+      h('div', null, '下拉菜单里选中某个目标源，会立刻用它发送一次，并把它记成默认。'),
+      h('div', null, '首次打开时铺了三个示例目标源（两个带虚构 skill，一个只有提示词），所以按钮默认就在；改设置或点「重置配置并刷新」可回到这个状态。'),
       h('div', null, '仓库：',
         h('a', { href: 'https://github.com/16bh/dsh-md-handoff', target: '_blank', rel: 'noreferrer' }, 'github.com/16bh/dsh-md-handoff'),
         ' · 页面用 Preact 渲染，MIT License。'),
