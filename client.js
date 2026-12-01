@@ -15,6 +15,11 @@ window.__ModuleLoader__.load({
     const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
     const Menu = primitives.Menu
     const IconChevronDownOutlineRegular = primitives.IconChevronDownOutlineRegular
+    /* 老一点的宿主可能没有 Tooltip；缺了就直出 children，不影响按钮本身 */
+    const PrimitiveTooltip = primitives.Tooltip
+    function Tooltip(props) {
+      return PrimitiveTooltip === undefined ? props.children : h(PrimitiveTooltip, props)
+    }
     const { useCallback, useEffect, useMemo, useState } = React
     const h = React.createElement
 
@@ -37,40 +42,42 @@ window.__ModuleLoader__.load({
       defaultTarget: '',
     }
 
+    /* 尺寸与交互态对齐宿主原生的分裂按钮（open-in-app 的 OpenTargetButton） */
     const CSS = [
-      '.dsh-mdh-split{display:inline-flex;align-items:stretch;box-sizing:border-box;height:24px;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);border-radius:6px}',
-      '.dsh-mdh-split[data-phase=sending]{opacity:.7}',
-      '.dsh-mdh-main,.dsh-mdh-chevron{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;white-space:nowrap;cursor:pointer;transition:background .12s ease,color .12s ease}',
-      '.dsh-mdh-main{gap:4px;padding:0 7px;max-width:190px}',
-      '.dsh-mdh-chevron{padding:0 3px 0 4px;border-left:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary)}',
-      '.dsh-mdh-main:hover:not(:disabled),.dsh-mdh-chevron:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.dsh-mdh-split{box-sizing:border-box;display:inline-flex;align-items:stretch;height:24px;overflow:hidden;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);font-family:var(--dsw-font-family)}',
+      '.dsh-mdh-main,.dsh-mdh-chevron{display:inline-flex;align-items:center;justify-content:center;border:0;background:0 0;color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;line-height:16px;white-space:nowrap;cursor:pointer}',
+      '.dsh-mdh-main{gap:4px;padding:3px 5px;min-width:0}',
+      '.dsh-mdh-chevron{padding:3px 4px 3px 3px;border-left:.5px solid var(--dsw-alias-border-l4);color:var(--dsw-alias-label-secondary)}',
+      '.dsh-mdh-main:focus-visible,.dsh-mdh-chevron:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}',
+      '@media (hover:hover){.dsh-mdh-main:hover:not(:disabled),.dsh-mdh-chevron:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}',
       '.dsh-mdh-main:disabled,.dsh-mdh-chevron:disabled{cursor:default}',
       '.dsh-mdh-split[data-phase=sent] .dsh-mdh-main{color:var(--dsw-alias-label-tertiary)}',
       '.dsh-mdh-split[data-phase=error] .dsh-mdh-main{color:var(--dsw-alias-state-error-primary)}',
       '.dsh-mdh-icon{flex:0 0 auto;display:inline-flex;color:inherit}',
-      '.dsh-mdh-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dsh-mdh-menu-anchor{display:inline-flex;flex:none;align-self:center}',
+      '.dsh-mdh-label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dsh-mdh-menu-anchor{display:inline-flex;flex:none;align-self:center;max-width:100%}',
       '.dsh-mdh-settings{display:flex;flex-direction:column;gap:14px;max-width:620px;padding:4px 0 8px}',
       '.dsh-mdh-settings-title{margin:0;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.dsh-mdh-settings-intro{margin:0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}',
       '.dsh-mdh-field{display:flex;flex-direction:column;gap:6px}',
       '.dsh-mdh-field-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.dsh-mdh-input{width:100%;box-sizing:border-box;min-height:30px;padding:5px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.5}',
-      '.dsh-mdh-input:focus{outline:none;border-color:var(--dsw-alias-border-l2)}',
+      '.dsh-mdh-input{width:100%;box-sizing:border-box;min-height:30px;padding:5px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.5}',
+      '.dsh-mdh-input:focus{outline:none}',
+      '.dsh-mdh-input:focus-visible{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-interactive-bg-hover)}',
       '.dsh-mdh-textarea{min-height:54px;resize:vertical;font-family:inherit}',
       '.dsh-mdh-field-hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
-      '.dsh-mdh-notice{padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}',
-      '.dsh-mdh-preview{margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all}',
+      '.dsh-mdh-notice{padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}',
+      '.dsh-mdh-preview{margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all}',
       '.dsh-mdh-targets{display:flex;flex-direction:column;gap:10px}',
-      '.dsh-mdh-target{padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2)}',
+      '.dsh-mdh-target{padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2)}',
       '.dsh-mdh-target-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}',
       '.dsh-mdh-target-head .dsh-mdh-input{min-height:26px;padding:2px 7px;font-size:12px;font-weight:600}',
       '.dsh-mdh-target-body{display:flex;flex-direction:column;gap:8px}',
       '.dsh-mdh-target-foot{display:flex;align-items:center;gap:6px;margin-top:8px}',
       '.dsh-mdh-tag{flex:0 0 auto;white-space:nowrap;padding:1px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:16px}',
       '.dsh-mdh-link{flex:0 0 auto;white-space:nowrap;border:0;background:none;padding:0 2px;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer}',
-      '.dsh-mdh-link:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}',
-      '.dsh-mdh-link[data-danger]:hover{color:var(--dsw-alias-state-error-primary)}',
+      '@media (hover:hover){.dsh-mdh-link:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}.dsh-mdh-link[data-danger]:hover{color:var(--dsw-alias-state-error-primary)}}',
+      '.dsh-mdh-link:focus-visible{outline:none;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}',
       '.dsh-mdh-spacer{flex:1 1 auto}',
     ].join('')
 
@@ -296,8 +303,8 @@ window.__ModuleLoader__.load({
     function UploadIcon() {
       return h('svg', {
         className: 'dsh-mdh-icon',
-        width: 12,
-        height: 12,
+        width: 13,
+        height: 13,
         viewBox: '0 0 16 16',
         fill: 'none',
         stroke: 'currentColor',
@@ -355,6 +362,7 @@ window.__ModuleLoader__.load({
 
       const run = useCallback(function (target) {
         if (target === null || file === null || phase === 'sending') return
+        setMenuOpen(false)
         setPhase('sending')
         setError('')
         const text = renderPrompt(target, { path: file.path, name: file.name })
@@ -369,7 +377,6 @@ window.__ModuleLoader__.load({
       const choose = useCallback(function (id) {
         const target = targets.filter(function (item) { return item.id === id })[0]
         if (target === undefined) return
-        setMenuOpen(false)
         writePrefs({ defaultTarget: target.id })
         run(target)
       }, [targets, run])
@@ -391,29 +398,41 @@ window.__ModuleLoader__.load({
       const title = phase === 'error'
         ? error
         : '把 ' + file.name + ' 上传到「' + targetName + '」'
+      const actionLabel = phase === 'sending'
+        ? '正在上传到「' + targetName + '」'
+        : phase === 'sent'
+          ? '已上传到「' + targetName + '」'
+          : phase === 'error'
+            ? '上传失败，重试上传到「' + targetName + '」。' + error
+            : title
+      const menuVisible = menuOpen && !busy
 
       const split = h('div', { className: 'dsh-mdh-split', 'data-phase': phase },
-        h('button', {
-          type: 'button',
-          className: 'dsh-mdh-main',
-          title: title,
-          disabled: busy,
-          onClick: function () { run(primary) },
-        },
-          h(UploadIcon, null),
-          h('span', { className: 'dsh-mdh-label' }, label),
+        h(Tooltip, { portal: true, label: title, side: 'bottom', delayMs: 500 },
+          h('button', {
+            type: 'button',
+            className: 'dsh-mdh-main',
+            disabled: busy,
+            'aria-label': actionLabel,
+            'aria-live': 'polite',
+            onClick: function () { run(primary) },
+          },
+            h(UploadIcon, null),
+            h('span', { className: 'dsh-mdh-label' }, label),
+          ),
         ),
         targets.length > 1
-          ? h('button', {
-            type: 'button',
-            className: 'dsh-mdh-chevron',
-            'aria-haspopup': 'menu',
-            'aria-expanded': menuOpen,
-            'aria-label': '选择上传目标',
-            title: '选择上传目标',
-            disabled: busy,
-            onClick: function () { setMenuOpen(function (value) { return !value }) },
-          }, h(IconChevronDownOutlineRegular, { size: 10 }))
+          ? h(Tooltip, { portal: true, label: '选择上传目标', side: 'bottom', delayMs: 500 },
+            h('button', {
+              type: 'button',
+              className: 'dsh-mdh-chevron',
+              'aria-haspopup': 'menu',
+              'aria-expanded': menuVisible,
+              'aria-label': '选择上传目标',
+              disabled: busy,
+              onClick: function () { setMenuOpen(function (value) { return !value }) },
+            }, h(IconChevronDownOutlineRegular, { size: 10 })),
+          )
           : null,
       )
 
@@ -422,7 +441,7 @@ window.__ModuleLoader__.load({
       return h(Menu, {
         key: actionUrl,
         className: 'dsh-mdh-menu-anchor',
-        open: menuOpen && !busy,
+        open: menuVisible,
         autoFocus: true,
         portal: true,
         dense: true,
@@ -432,7 +451,6 @@ window.__ModuleLoader__.load({
           const name = item.label !== '' ? item.label : (item.skill !== '' ? item.skill : '未命名目标')
           return {
             id: item.id,
-            icon: h(UploadIcon, null),
             label: name,
           }
         }),

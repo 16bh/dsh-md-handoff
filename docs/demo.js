@@ -152,8 +152,14 @@ function DemoMenu(props) {
   )
 }
 
+/* 真实 DSH 里 Tooltip 由 primitives 提供；测试台只把它渲染成原生 title */
+function DemoTooltip(props) {
+  return h('span', { className: 'demo-tooltip', title: props.label }, props.children)
+}
+
 const primitives = {
   Menu: DemoMenu,
+  Tooltip: DemoTooltip,
   IconChevronDownOutlineRegular(props) {
     return h('svg', {
       width: props && props.size ? props.size : 10,

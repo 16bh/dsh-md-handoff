@@ -18,11 +18,11 @@ The button does not call anything directly: it composes the prompt and queues it
 
 ## What you get
 
-- **A split button on the card**: every Markdown delivery card gets an extra "上传到" action with an upload icon, next to "open in app". The main part runs the default target; the chevron lists the rest, named as you configured them — the same shape as the built-in "open" control.
+- **A split button on the card**: every Markdown delivery card gets an extra "上传到" action with an upload icon, next to "open in app". The main part runs the default target; the chevron lists the rest, named as you configured them. Size, border, radius, hover and focus match the built-in "open" split button, and hints use the host Tooltip.
 - **Multiple targets**: one file, several destinations. Each target carries its own prompt, with or without a skill.
 - **Click = one real turn**: the rendered prompt is queued into the current session and the model executes it.
 - **Remembers your pick**: choosing a target from the menu makes it the default, so the next click on the main part uses it.
-- **Visible state**: "sending…" while in flight, a brief "sent" on success, "retry" with the error in the button tooltip on failure. No dialogs.
+- **Visible state**: "sending…" while in flight, a brief "sent" on success, "retry" with the error in the button tooltip on failure. No dialogs. The button carries `aria-label` and `aria-live`, so state changes are announced too.
 - **Filtered by extension**: only `md` and `markdown` cards show it by default; other files never do.
 - **Read-only on the session**: the plugin only reads the file path out of the session event; it never writes to the session or the file.
 
