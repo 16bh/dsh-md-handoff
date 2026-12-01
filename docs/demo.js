@@ -13,6 +13,19 @@ const FILE_DIR = '/home/you/notes/'
 const ACTION_URL = 'demo/present.open?sessionId=demo-session&seq=2&index=0'
 const PREFS_KEY = 'dsh-md-handoff.prefs'
 
+/* 首次访问先铺一份示例配置，否则按钮会因为「没填 skill」而不渲染 */
+const DEMO_PREFS = {
+  label: '发布到站点',
+  skill: 'publish-notes',
+  extensions: 'md,markdown',
+  template: '请使用 {skill} 技能处理这个文件：{path}',
+}
+const RESET_FLAG = 'dsh-md-handoff.demo-reset'
+if (window.localStorage.getItem(PREFS_KEY) === null && window.sessionStorage.getItem(RESET_FLAG) !== '1') {
+  window.localStorage.setItem(PREFS_KEY, JSON.stringify(DEMO_PREFS))
+}
+window.sessionStorage.removeItem(RESET_FLAG)
+
 let demoFile = 'release-notes.md'
 let sendMode = 'ok'
 let lastPrompt = ''
@@ -219,6 +232,7 @@ function App() {
         className: 'plain-button',
         type: 'button',
         onClick() {
+          window.sessionStorage.setItem(RESET_FLAG, '1')
           window.localStorage.removeItem(PREFS_KEY)
           window.location.reload()
         },
@@ -235,6 +249,7 @@ function App() {
 
     h('footer', null,
       h('div', null, '按钮四种状态：默认文案 → 发送中… → 已发送（4 秒后复位）；失败时显示「重试」，鼠标悬停可看错误原因。'),
+      h('div', null, '首次打开时铺了一份示例配置（skill 是虚构的 publish-notes），所以按钮默认就在；改设置或点「重置配置并刷新」可回到这个状态。'),
       h('div', null, '仓库：',
         h('a', { href: 'https://github.com/16bh/dsh-md-handoff', target: '_blank', rel: 'noreferrer' }, 'github.com/16bh/dsh-md-handoff'),
         ' · 页面用 Preact 渲染，MIT License。'),
