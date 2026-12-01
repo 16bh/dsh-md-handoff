@@ -2,8 +2,8 @@
  * Client half of the dsh-md-handoff plugin.
  *
  * Adds one configurable button to every Markdown delivery card: clicking it
- * hands the presented file path to a skill (default `use-aka`, i.e. upload to aka)
- * by sending a normal prompt into the owning Session.
+ * hands the presented file path to the skill you configured, by sending a normal
+ * prompt into the owning Session.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-md-handoff',
@@ -19,10 +19,10 @@ window.__ModuleLoader__.load({
     const CACHE_LIMIT = 200
 
     const DEFAULT_PREFS = {
-      label: '上传到 aka',
-      skill: 'use-aka',
+      label: '',
+      skill: '',
       extensions: 'md,markdown',
-      template: '请使用 {skill} 技能，把 {path} 这个 Markdown 文件托管到 aka。',
+      template: '请使用 {skill} 技能处理这个文件：{path}',
     }
 
     const CSS = [
@@ -42,6 +42,7 @@ window.__ModuleLoader__.load({
       '.dsh-mdh-input:focus{outline:none;border-color:var(--dsw-alias-border-l2)}',
       '.dsh-mdh-textarea{min-height:60px;resize:vertical;font-family:inherit}',
       '.dsh-mdh-field-hint{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
+      '.dsh-mdh-notice{padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}',
       '.dsh-mdh-preview{margin:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all}',
     ].join('')
 
@@ -262,7 +263,7 @@ window.__ModuleLoader__.load({
       const onClick = useCallback(function () {
         if (phase === 'sending' || file === null) return
         const text = renderPrompt(prefs.template, {
-          skill: prefs.skill || DEFAULT_PREFS.skill,
+          skill: prefs.skill,
           path: file.path,
           name: file.name,
         })
@@ -277,6 +278,8 @@ window.__ModuleLoader__.load({
       }, [phase, file, prefs.template, prefs.skill, props.handoff, props.sessionId])
 
       if (!available) return null
+      /* 没配 skill 就没有可执行的动作，别在卡片上留一个点了没反应的按钮 */
+      if (prefs.skill === '') return null
       if (file === null || !matchesExtension(file.name, extensions)) return null
 
       const label = phase === 'sending'
@@ -285,10 +288,10 @@ window.__ModuleLoader__.load({
           ? '已发送'
           : phase === 'error'
             ? '重试'
-            : (prefs.label || DEFAULT_PREFS.label)
+            : (prefs.label || prefs.skill)
       const title = phase === 'error'
         ? error
-        : '调用 ' + (prefs.skill || DEFAULT_PREFS.skill) + ' 托管 ' + file.name
+        : '调用 ' + prefs.skill + ' 处理 ' + file.name
 
       return h('button', {
         type: 'button',
@@ -311,9 +314,10 @@ window.__ModuleLoader__.load({
     function SettingsSection() {
       const prefs = usePrefs()
 
+      const configured = prefs.skill !== ''
       const rows = [
-        { key: 'label', title: '按钮文案', hint: '交付卡片上显示的按钮文字', placeholder: DEFAULT_PREFS.label },
-        { key: 'skill', title: '调用的 skill', hint: '点击后把文件交给哪个 skill（写 skill 名称，如 use-aka）', placeholder: DEFAULT_PREFS.skill },
+        { key: 'skill', title: '调用的 skill', hint: '点击后把文件交给哪个 skill，写 skill 名称（会话技能目录里的名字）', placeholder: '例如 your-skill-name' },
+        { key: 'label', title: '按钮文案', hint: '交付卡片上显示的按钮文字；留空则直接显示 skill 名称', placeholder: prefs.skill || '留空则显示 skill 名称' },
         { key: 'extensions', title: '生效的扩展名', hint: '逗号分隔；不在列表里的文件卡片不会出现按钮', placeholder: DEFAULT_PREFS.extensions },
         { key: 'template', title: '提示词模板', hint: '支持占位符 {skill}、{path}、{name}', placeholder: DEFAULT_PREFS.template, multiline: true },
       ]
@@ -328,6 +332,10 @@ window.__ModuleLoader__.load({
         h('h3', { className: 'dsh-mdh-settings-title' }, 'MD 托管按钮'),
         h('p', { className: 'dsh-mdh-settings-intro' },
           '对话里每个 Markdown 交付卡片会多出一个按钮；点击后把该文件的路径按上面的模板发给指定 skill，走正常的一轮对话。'),
+        configured
+          ? null
+          : h('p', { className: 'dsh-mdh-field-hint dsh-mdh-notice' },
+            '还没填 skill：填上之后，卡片上才会出现按钮。'),
         rows.map(function (row) {
           const control = row.multiline
             ? h('textarea', {
@@ -352,7 +360,7 @@ window.__ModuleLoader__.load({
         }),
         h('p', { className: 'dsh-mdh-field-hint' }, '配置保存在本机浏览器存储里，刷新页面后仍然保留。'),
         h('pre', { className: 'dsh-mdh-preview' }, renderPrompt(prefs.template, {
-          skill: prefs.skill || DEFAULT_PREFS.skill,
+          skill: prefs.skill || '<skill>',
           path: '/path/to/report.md',
           name: 'report.md',
         })),
