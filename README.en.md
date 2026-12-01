@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English**
 
-**Adds a "hand off" button to every Markdown delivery card in a DeepSeek Harness conversation.** When the model presents an `md` file, the card gains one more action: click it and the file's path is sent into the current session through a prompt you wrote — optionally naming a skill. The label, prompt, and extensions are all configurable, and a split button switches between several destinations.
+**Adds an "upload to" button to every Markdown delivery card in a DeepSeek Harness conversation.** When the model presents an `md` file, the card gains one more action: click it and the file's path is sent into the current session through a prompt you wrote — optionally naming a skill. Targets, prompts, and extensions are configurable, and a split button switches between several destinations.
 
 ![The card button and the settings page](screenshots/preview.png)
 
@@ -18,7 +18,7 @@ The button does not call anything directly: it composes the prompt and queues it
 
 ## What you get
 
-- **A split button on the card**: every Markdown delivery card gets an extra action with an upload icon, next to "open in app". The main part runs the default target; the chevron opens the rest — the same shape as the built-in "open" control.
+- **A split button on the card**: every Markdown delivery card gets an extra "上传到" action with an upload icon, next to "open in app". The main part runs the default target; the chevron lists the rest, named as you configured them — the same shape as the built-in "open" control.
 - **Multiple targets**: one file, several destinations. Each target carries its own prompt, with or without a skill.
 - **Click = one real turn**: the rendered prompt is queued into the current session and the model executes it.
 - **Remembers your pick**: choosing a target from the menu makes it the default, so the next click on the main part uses it.
@@ -34,14 +34,16 @@ Settings → **MD 托管按钮**:
 
 | Field | Meaning |
 | --- | --- |
-| Label | Button text. Empty falls back to the skill name |
+| Target name | The entry shown in the dropdown, and `{label}` in the default wording. Empty falls back to the skill name |
 | Skill | **Optional.** When set, the prompt names the skill; when empty, the target is prompt-only |
-| Prompt | Supports `{skill}`, `{path}`, `{name}`. Empty uses the default wording |
+| Prompt | Supports `{skill}`, `{label}`, `{path}`, `{name}`. Empty uses the default wording |
 
-The default wording follows the skill:
+The button text is always "上传到"; target names only appear in the dropdown, matching the built-in "open" control.
 
-- With a skill: `请使用 {skill} 技能处理这个文件：{path}`
-- Without one: `请处理这个文件：{path}`
+The default wording also names the target:
+
+- With a skill: `请使用 {skill} 技能把这个文件：{path} 上传到 {label}`
+- Without one: `请把这个文件：{path} 上传到 {label}`
 
 If a prompt mentions `{skill}` but no skill is set, the plugin falls back to the no-skill wording instead of sending a sentence with a hole in it.
 
@@ -53,11 +55,11 @@ If a prompt mentions `{skill}` but no skill is set, the plugin falls back to the
 
 Three targets for the same file, three destinations:
 
-| Target | Label | Skill | Prompt |
-| --- | --- | --- | --- |
-| Publish | `Publish` | `publish-notes` | empty (default wording) |
-| Sync | `Sync docs` | `sync-docs` | empty (default wording) |
-| Open PR | `Open PR` | *(empty)* | `Turn {path} into a pull request and open it.` |
+| Target name | Skill | Prompt |
+| --- | --- | --- |
+| Docs | `sync-docs` | empty (default wording) |
+| Site | `publish-notes` | empty (default wording) |
+| GitHub | *(empty)* | `Turn {path} into a pull request and open it.` |
 
 **With no targets configured, no button appears on the cards.**
 

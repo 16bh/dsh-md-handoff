@@ -1,7 +1,7 @@
 /**
  * Client half of the dsh-md-handoff plugin.
  *
- * Adds one configurable button to every Markdown delivery card: clicking it
+ * Adds one "upload to" button to every Markdown delivery card: clicking it
  * hands the presented file path to a target you configured (a skill, a plain
  * prompt, or both), by sending a normal prompt into the owning Session.
  *
@@ -24,8 +24,12 @@ window.__ModuleLoader__.load({
     const STATUS_MS = 4000
     const CACHE_LIMIT = 200
 
-    const SKILL_PROMPT = '请使用 {skill} 技能处理这个文件：{path}'
-    const PLAIN_PROMPT = '请处理这个文件：{path}'
+    /* 按钮文案固定成动词，目标源名字只出现在下拉菜单里，和内置的「打开」一致 */
+    const BUTTON_LABEL = '上传到'
+    const SKILL_PROMPT = '请使用 {skill} 技能把这个文件：{path} 上传到 {label}'
+    const SKILL_PROMPT_BARE = '请使用 {skill} 技能处理这个文件：{path}'
+    const PLAIN_PROMPT = '请把这个文件：{path} 上传到 {label}'
+    const PLAIN_PROMPT_BARE = '请处理这个文件：{path}'
 
     const DEFAULT_PREFS = {
       extensions: 'md,markdown',
@@ -188,14 +192,18 @@ window.__ModuleLoader__.load({
 
     /* 目标源可以只写提示词，不配 skill；{skill} 落空时把多出来的空格收掉 */
     function renderPrompt(target, values) {
+      const label = target.label !== '' ? target.label : target.skill
       const custom = target.prompt.trim()
       /* 提示词里写了 {skill} 却没配 skill 时，退回默认句式，避免出现「请使用  技能」这种空洞 */
       const usable = custom !== '' && (target.skill !== '' || custom.indexOf('{skill}') < 0)
-      const template = usable
-        ? target.prompt
-        : (target.skill !== '' ? SKILL_PROMPT : PLAIN_PROMPT)
+      let template = custom
+      if (!usable) {
+        if (target.skill !== '') template = label !== '' ? SKILL_PROMPT : SKILL_PROMPT_BARE
+        else template = label !== '' ? PLAIN_PROMPT : PLAIN_PROMPT_BARE
+      }
       return template
         .replace(/{skill}/g, target.skill)
+        .replace(/{label}/g, label)
         .replace(/{path}/g, values.path)
         .replace(/{name}/g, values.name)
         .replace(/[ \t]{2,}/g, ' ')
@@ -378,10 +386,11 @@ window.__ModuleLoader__.load({
           ? '已发送'
           : phase === 'error'
             ? '重试'
-            : primary.label
+            : BUTTON_LABEL
+      const targetName = primary.label !== '' ? primary.label : primary.skill
       const title = phase === 'error'
         ? error
-        : '把 ' + file.name + ' 交给「' + primary.label + '」'
+        : '把 ' + file.name + ' 上传到「' + targetName + '」'
 
       const split = h('div', { className: 'dsh-mdh-split', 'data-phase': phase },
         h('button', {
@@ -400,8 +409,8 @@ window.__ModuleLoader__.load({
             className: 'dsh-mdh-chevron',
             'aria-haspopup': 'menu',
             'aria-expanded': menuOpen,
-            'aria-label': '选择托管目标',
-            title: '选择托管目标',
+            'aria-label': '选择上传目标',
+            title: '选择上传目标',
             disabled: busy,
             onClick: function () { setMenuOpen(function (value) { return !value }) },
           }, h(IconChevronDownOutlineRegular, { size: 10 }))
@@ -420,10 +429,11 @@ window.__ModuleLoader__.load({
         align: 'end',
         onClose: function () { setMenuOpen(false) },
         items: targets.map(function (item) {
+          const name = item.label !== '' ? item.label : (item.skill !== '' ? item.skill : '未命名目标')
           return {
             id: item.id,
             icon: h(UploadIcon, null),
-            label: item.id === primary.id ? item.label + '（默认）' : item.label,
+            label: name,
           }
         }),
         onSelect: choose,
@@ -449,7 +459,7 @@ window.__ModuleLoader__.load({
             className: 'dsh-mdh-input',
             type: 'text',
             value: target.label,
-            placeholder: target.skill || '按钮文案，例如「发布到站点」',
+            placeholder: '目标源名称，例如「文档库」',
             onChange: function (event) { change({ label: event.target.value }) },
           }),
           primary
@@ -483,7 +493,7 @@ window.__ModuleLoader__.load({
             onChange: function (event) { change({ prompt: event.target.value }) },
           }),
           h('span', { className: 'dsh-mdh-field-hint' },
-            '提示词支持 {skill}、{path}、{name}；不填就按换行上面的默认句式。'),
+            '提示词支持 {skill}、{label}、{path}、{name}；不填就按上面的默认句式，会自动带上目标源名称。'),
         ),
       )
     }
@@ -513,7 +523,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dsh-mdh-settings' },
         h('h3', { className: 'dsh-mdh-settings-title' }, 'MD 托管按钮'),
         h('p', { className: 'dsh-mdh-settings-intro' },
-          '对话里每个 Markdown 交付卡片会多出一个按钮；点它就把文件路径按这条目标的提示词发给当前会话，走正常的一轮对话。配多个目标时，按钮右侧会出现箭头用来切换。'),
+          '对话里每个 Markdown 交付卡片会多出一个「上传到」按钮；点它就把文件路径按这条目标的提示词发给当前会话，走正常的一轮对话。配多个目标时，按钮右侧会出现箭头，下拉里按名称切换。'),
         targets.length === 0
           ? h('p', { className: 'dsh-mdh-field-hint dsh-mdh-notice' },
             '还没有目标源：加一个之后，卡片上才会出现按钮。')

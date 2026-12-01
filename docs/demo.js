@@ -16,11 +16,11 @@ const PREFS_KEY = 'dsh-md-handoff.prefs'
 /* 首次访问先铺一份示例配置，否则按钮会因为「没有目标源」而不渲染 */
 const DEMO_PREFS = {
   extensions: 'md,markdown',
-  defaultTarget: 'demo-publish',
+  defaultTarget: 'demo-docs',
   targets: [
-    { id: 'demo-publish', label: '发布到站点', skill: 'publish-notes', prompt: '' },
-    { id: 'demo-sync', label: '同步到文档库', skill: 'sync-docs', prompt: '' },
-    { id: 'demo-pr', label: '提交 PR', skill: '', prompt: '请把 {path} 这个改动整理成一个 PR 并发出去。' },
+    { id: 'demo-docs', label: '文档库', skill: 'sync-docs', prompt: '' },
+    { id: 'demo-site', label: '站点', skill: 'publish-notes', prompt: '' },
+    { id: 'demo-pr', label: 'GitHub', skill: '', prompt: '请把 {path} 这个改动整理成一个 PR 并发出去。' },
   ],
 }
 const RESET_FLAG = 'dsh-md-handoff.demo-reset'
@@ -294,9 +294,9 @@ function App() {
     h('pre', { className: 'log' }, log.prompt === '' ? '（空）' : log.prompt),
 
     h('footer', null,
-      h('div', null, '按钮四种状态：默认文案 → 发送中… → 已发送（4 秒后复位）；失败时显示「重试」，鼠标悬停可看错误原因。'),
+      h('div', null, '按钮四种状态：「上传到」 → 发送中… → 已发送（4 秒后复位）；失败时显示「重试」，鼠标悬停可看错误原因。'),
       h('div', null, '下拉菜单里选中某个目标源，会立刻用它发送一次，并把它记成默认。'),
-      h('div', null, '首次打开时铺了三个示例目标源（两个带虚构 skill，一个只有提示词），所以按钮默认就在；改设置或点「重置配置并刷新」可回到这个状态。'),
+      h('div', null, '首次打开时铺了三个示例目标源（名称即下拉里的条目；两个带虚构 skill，一个只有提示词），所以按钮默认就在；改设置或点「重置配置并刷新」可回到这个状态。'),
       h('div', null, '仓库：',
         h('a', { href: 'https://github.com/16bh/dsh-md-handoff', target: '_blank', rel: 'noreferrer' }, 'github.com/16bh/dsh-md-handoff'),
         ' · 页面用 Preact 渲染，MIT License。'),
