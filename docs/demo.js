@@ -1,0 +1,245 @@
+/**
+ * Test UI for dsh-md-handoff.
+ *
+ * The page loads the plugin's real client half (../client.js) into a stubbed
+ * module loader, registers its slots against a stub Context, and renders the
+ * two slot components with Preact. Path resolution and prompt sending are
+ * replaced with stubs, so nothing here can reach a real Session.
+ */
+import { render, h } from './vendor/preact.module.js'
+import { useCallback, useEffect, useMemo, useState } from './vendor/hooks.module.js'
+
+const FILE_DIR = '/home/you/notes/'
+const ACTION_URL = 'demo/present.open?sessionId=demo-session&seq=2&index=0'
+const PREFS_KEY = 'dsh-md-handoff.prefs'
+
+let demoFile = 'release-notes.md'
+let sendMode = 'ok'
+let lastPrompt = ''
+let lastStatus = ''
+const listeners = new Set()
+
+function notify() {
+  listeners.forEach(function (listener) {
+    listener()
+  })
+}
+
+window.fetch = function (input) {
+  const url = String(input)
+  if (url.indexOf('md-handoff/api/file') >= 0) {
+    const name = demoFile
+    return Promise.resolve({
+      ok: true,
+      json: function () {
+        return Promise.resolve({ ok: true, value: { name: name, path: FILE_DIR + name } })
+      },
+    })
+  }
+  return Promise.resolve({ ok: false, json: function () { return Promise.resolve({}) } })
+}
+
+const remote = {
+  session: {
+    prompt(request) {
+      const parts = (request && request.content) || []
+      lastPrompt = parts.map(function (part) { return part.text || '' }).join('')
+      lastStatus = '已发出，等待结果…'
+      notify()
+      return new Promise(function (resolve, reject) {
+        if (sendMode === 'fail') {
+          setTimeout(function () {
+            lastStatus = '发送失败：remote.session.prompt 被拒绝（示例）'
+            notify()
+            reject(new Error('示例错误：remote.session.prompt 被拒绝'))
+          }, 500)
+          return
+        }
+        setTimeout(function () {
+          lastStatus = '发送成功'
+          notify()
+          resolve({ ok: true })
+        }, sendMode === 'slow' ? 2500 : 400)
+      })
+    },
+  },
+}
+
+/* ---------------------------------------------------------------- */
+/* 用桩 Context 跑一遍插件真实的 apply，拿到它注册的两个槽组件        */
+/* ---------------------------------------------------------------- */
+
+let definition = null
+window.__ModuleLoader__ = {
+  load(value) {
+    definition = value
+  },
+}
+
+await new Promise(function (resolve, reject) {
+  const script = document.createElement('script')
+  script.src = './client.js'
+  script.onload = resolve
+  script.onerror = function () {
+    reject(new Error('client.js 加载失败'))
+  }
+  document.head.append(script)
+})
+
+if (definition === null) throw new Error('client.js 没有调用 __ModuleLoader__.load')
+
+/**
+ * React 的 onChange 语义是「每次输入」，Preact 核心只在 change（失焦）时触发。
+ * 这里把 input/textarea 的 onChange 接到 input 事件上，让插件组件的行为与真实 DSH 一致。
+ */
+function createElement(type, props) {
+  const children = Array.prototype.slice.call(arguments, 2)
+  if ((type === 'input' || type === 'textarea') && props && typeof props.onChange === 'function' && props.onInput === undefined) {
+    const next = Object.assign({}, props)
+    next.onInput = props.onChange
+    delete next.onChange
+    return h.apply(null, [type, next].concat(children))
+  }
+  return h.apply(null, [type, props].concat(children))
+}
+
+const React = {
+  createElement: createElement,
+  useState: useState,
+  useEffect: useEffect,
+  useMemo: useMemo,
+  useCallback: useCallback,
+}
+
+const plugin = definition.factory(function (id) {
+  if (id === 'react') return React
+  throw new Error('demo 没有为 require("' + id + '") 准备替代实现')
+})
+
+const slots = {}
+plugin.apply({
+  effect(callback) {
+    callback()
+  },
+  slots: {
+    inject(name, callback) {
+      callback()
+    },
+    register(slotDefinition, component) {
+      slots[slotDefinition.name] = { definition: slotDefinition, component: component }
+      return function () {}
+    },
+  },
+  remote: remote,
+})
+
+const fileActionSlot = slots['deliverables.file.actions']
+const settingsSlot = slots['settings.section']
+
+/* ---------------------------------------------------------------- */
+/* 测试台界面                                                        */
+/* ---------------------------------------------------------------- */
+
+const actionInjected = fileActionSlot.definition.inject('demo-session')
+
+function Field(props) {
+  return h('label', { className: 'control' },
+    h('span', null, props.label),
+    props.children,
+  )
+}
+
+function App() {
+  const [fileName, setFileName] = useState(demoFile)
+  const [mode, setMode] = useState(sendMode)
+  const [log, setLog] = useState({ prompt: lastPrompt, status: lastStatus })
+
+  useEffect(function () {
+    const listener = function () {
+      setLog({ prompt: lastPrompt, status: lastStatus })
+    }
+    listeners.add(listener)
+    return function () {
+      listeners.delete(listener)
+    }
+  }, [])
+
+  const fileAction = h(fileActionSlot.component, Object.assign({}, actionInjected, {
+    key: fileName,
+    actionUrl: ACTION_URL,
+    available: true,
+  }))
+
+  return h('div', null,
+    h('h1', null, 'dsh-md-handoff'),
+    h('p', { className: 'lead' }, '交付卡片上的托管按钮 · 交互测试台'),
+    h('p', { className: 'note' },
+      '页面加载的就是仓库里的 client.js：按钮和下面的设置页都由插件真实代码渲染。文件路径解析与发送被换成了桩，点击不会产生任何真实会话。'),
+
+    h('h2', null, '交付文件卡片'),
+    h('p', { className: 'hint' }, '动作区最右边是插件加的按钮；左边两个是宿主内置按钮，仅作对照。'),
+    h('div', { className: 'card' },
+      h('div', { className: 'card-icon' }, 'MD'),
+      h('div', { className: 'card-body' },
+        h('div', { className: 'card-name' }, fileName),
+        h('div', { className: 'card-desc' }, '交付文件卡片预览'),
+      ),
+      h('div', { className: 'card-actions' },
+        h('button', { className: 'ghost', type: 'button', disabled: true }, '用 Typora 打开'),
+        h('button', { className: 'ghost', type: 'button', disabled: true }, '更多打开方式'),
+        fileAction,
+      ),
+    ),
+
+    h('div', { className: 'controls' },
+      h(Field, { label: '卡片文件名' },
+        h('input', {
+          type: 'text',
+          value: fileName,
+          onInput(event) {
+            demoFile = event.target.value || 'release-notes.md'
+            setFileName(demoFile)
+          },
+        }),
+      ),
+      h(Field, { label: '发送结果' },
+        h('select', {
+          value: mode,
+          onInput(event) {
+            sendMode = event.target.value
+            setMode(sendMode)
+          },
+        },
+          h('option', { value: 'ok' }, '成功'),
+          h('option', { value: 'slow' }, '成功（慢，可看到「发送中…」）'),
+          h('option', { value: 'fail' }, '失败（按钮变「重试」）'),
+        ),
+      ),
+      h('button', {
+        className: 'plain-button',
+        type: 'button',
+        onClick() {
+          window.localStorage.removeItem(PREFS_KEY)
+          window.location.reload()
+        },
+      }, '重置配置并刷新'),
+    ),
+
+    h('h2', null, '设置页'),
+    h('p', { className: 'hint' }, '和桌面端「设置 → MD 托管按钮」是同一个组件；改动会立刻反映到上面的按钮。'),
+    h('div', { className: 'panel' }, h(settingsSlot.component, null)),
+
+    h('h2', null, '最近一次发送'),
+    h('p', { className: 'hint' }, log.status === '' ? '还没点过按钮。' : log.status),
+    h('pre', { className: 'log' }, log.prompt === '' ? '（空）' : log.prompt),
+
+    h('footer', null,
+      h('div', null, '按钮四种状态：默认文案 → 发送中… → 已发送（4 秒后复位）；失败时显示「重试」，鼠标悬停可看错误原因。'),
+      h('div', null, '仓库：',
+        h('a', { href: 'https://github.com/16bh/dsh-md-handoff', target: '_blank', rel: 'noreferrer' }, 'github.com/16bh/dsh-md-handoff'),
+        ' · 页面用 Preact 渲染，MIT License。'),
+    ),
+  )
+}
+
+render(h(App, null), document.getElementById('app'))

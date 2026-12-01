@@ -4,6 +4,10 @@
 
 **Adds a "hand off" button to every Markdown delivery card in a DeepSeek Harness conversation.** When the model presents an `md` file, the card gains one more action: click it and the file's path goes to the skill you configured. The label, the skill, the extensions it applies to, and the prompt template are all configurable.
 
+![Settings page and the card button](screenshots/preview.png)
+
+Try it online: <https://16bh.github.io/dsh-md-handoff/> — the test bench loads this repository's `client.js`, so the button and the settings page are the plugin's real code rendering; only path resolution and prompt sending are stubbed, so nothing you click reaches a session.
+
 ## The problem it solves
 
 A Markdown file usually has a next step: publish it, ingest it into a knowledge base, hand it to a teammate. Today that means copying the path and typing "run such-and-such skill on this file".

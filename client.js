@@ -105,8 +105,8 @@ window.__ModuleLoader__.load({
     }
 
     function parseExtensions(raw) {
-      const list = String(raw || '').split(/[,;s]+/).map(function (item) {
-        return item.replace(/^.+/, '').toLowerCase()
+      const list = String(raw || '').split(/[,;\s]+/).map(function (item) {
+        return item.replace(/^\./, '').toLowerCase()
       }).filter(Boolean)
       return list.length > 0 ? list : ['md', 'markdown']
     }
