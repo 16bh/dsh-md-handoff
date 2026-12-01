@@ -1,0 +1,42 @@
+{
+  "name": "dsh-md-handoff",
+  "version": "0.1.0",
+  "description": "给对话里的 Markdown 交付卡片加一个可配置的「托管」按钮：点击后把该文件路径交给指定 skill 处理（默认上传到 aka）",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deliverables",
+    "markdown",
+    "skill",
+    "aka"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  }
+}

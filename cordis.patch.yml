@@ -1,0 +1,4 @@
+# dsh-md-handoff：随 profile 加载的插件条目
+- insert:
+    - id: md-handoff
+      name: dsh-md-handoff
