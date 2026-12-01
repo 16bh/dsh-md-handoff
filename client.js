@@ -36,8 +36,10 @@ window.__ModuleLoader__.load({
     const PLAIN_PROMPT = '请把这个文件：{path} 上传到 {label}'
     const PLAIN_PROMPT_BARE = '请处理这个文件：{path}'
 
+    const DEFAULT_EXTENSIONS = 'md,markdown,html,htm'
+
     const DEFAULT_PREFS = {
-      extensions: 'md,markdown',
+      extensions: DEFAULT_EXTENSIONS,
       targets: [],
       defaultTarget: '',
     }
@@ -188,7 +190,7 @@ window.__ModuleLoader__.load({
           return item.replace(/^\./, '').toLowerCase()
         })
         .filter(Boolean)
-      return list.length > 0 ? list : ['md', 'markdown']
+      return list.length > 0 ? list : DEFAULT_EXTENSIONS.split(',')
     }
 
     function matchesExtension(name, extensions) {
@@ -539,9 +541,9 @@ window.__ModuleLoader__.load({
       const primary = targets.filter(function (item) { return item.id === prefs.defaultTarget })[0] || targets[0] || null
 
       return h('div', { className: 'dsh-mdh-settings' },
-        h('h3', { className: 'dsh-mdh-settings-title' }, 'MD 托管按钮'),
+        h('h3', { className: 'dsh-mdh-settings-title' }, '上传到按钮'),
         h('p', { className: 'dsh-mdh-settings-intro' },
-          '对话里每个 Markdown 交付卡片会多出一个「上传到」按钮；点它就把文件路径按这条目标的提示词发给当前会话，走正常的一轮对话。配多个目标时，按钮右侧会出现箭头，下拉里按名称切换。'),
+          '对话里每个符合扩展名的交付卡片都会多出一个「上传到」按钮；点它就把文件路径按这条目标的提示词发给当前会话，走正常的一轮对话。配多个目标时，按钮右侧会出现箭头，下拉里按名称切换。'),
         targets.length === 0
           ? h('p', { className: 'dsh-mdh-field-hint dsh-mdh-notice' },
             '还没有目标源：加一个之后，卡片上才会出现按钮。')
@@ -646,7 +648,7 @@ window.__ModuleLoader__.load({
               id: 'md-handoff',
               order: 61,
               label: function () {
-                return 'MD 托管按钮'
+                return '上传到按钮'
               },
             }, SettingsSection)
           })

@@ -15,7 +15,7 @@ const PREFS_KEY = 'dsh-md-handoff.prefs'
 
 /* 首次访问先铺一份示例配置，否则按钮会因为「没有目标源」而不渲染 */
 const DEMO_PREFS = {
-  extensions: 'md,markdown',
+  extensions: 'md,markdown,html,htm',
   defaultTarget: 'demo-docs',
   targets: [
     { id: 'demo-docs', label: '文档库', skill: 'sync-docs', prompt: '' },
@@ -237,7 +237,7 @@ function App() {
 
   return h('div', null,
     h('h1', null, 'dsh-md-handoff'),
-    h('p', { className: 'lead' }, '交付卡片上的托管按钮 · 交互测试台'),
+    h('p', { className: 'lead' }, '交付卡片上的上传按钮 · 交互测试台'),
     h('p', { className: 'note' },
       '页面加载的就是仓库里的 client.js：按钮和下面的设置页都由插件真实代码渲染。文件路径解析与发送被换成了桩，点击不会产生任何真实会话。'),
 
@@ -292,7 +292,7 @@ function App() {
     ),
 
     h('h2', null, '设置页'),
-    h('p', { className: 'hint' }, '和桌面端「设置 → MD 托管按钮」是同一个组件；改动会立刻反映到上面的按钮。'),
+    h('p', { className: 'hint' }, '和桌面端「设置 → 上传到按钮」是同一个组件；改动会立刻反映到上面的按钮。'),
     h('div', { className: 'panel' }, h(settingsSlot.component, null)),
 
     h('h2', null, '最近一次发送'),

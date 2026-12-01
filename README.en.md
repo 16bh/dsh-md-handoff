@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English**
 
-**Adds an "upload to" button to every Markdown delivery card in a DeepSeek Harness conversation.** When the model presents an `md` file, the card gains one more action: click it and the file's path is sent into the current session through a prompt you wrote — optionally naming a skill. Targets, prompts, and extensions are configurable, and a split button switches between several destinations.
+**Adds an "upload to" button to delivery cards in a DeepSeek Harness conversation.** When the model presents a file (md, markdown, html or htm by default), the card gains one more action: click it and the file's path is sent into the current session through a prompt you wrote — optionally naming a skill. Targets, prompts, and extensions are configurable, and a split button switches between several destinations.
 
 ![The card button and the settings page](screenshots/preview.png)
 
@@ -18,17 +18,17 @@ The button does not call anything directly: it composes the prompt and queues it
 
 ## What you get
 
-- **A split button on the card**: every Markdown delivery card gets an extra "上传到" action with an upload icon, next to "open in app". The main part runs the default target; the chevron lists the rest, named as you configured them. Size, border, radius, hover and focus match the built-in "open" split button, and hints use the host Tooltip.
+- **A split button on the card**: every delivery card with a matching extension gets an extra "上传到" action with an upload icon, next to "open in app". The main part runs the default target; the chevron lists the rest, named as you configured them. Size, border, radius, hover and focus match the built-in "open" split button, and hints use the host Tooltip.
 - **Multiple targets**: one file, several destinations. Each target carries its own prompt, with or without a skill.
 - **Click = one real turn**: the rendered prompt is queued into the current session and the model executes it.
 - **Remembers your pick**: choosing a target from the menu makes it the default, so the next click on the main part uses it.
 - **Visible state**: "sending…" while in flight, a brief "sent" on success, "retry" with the error in the button tooltip on failure. No dialogs. The button carries `aria-label` and `aria-live`, so state changes are announced too.
-- **Filtered by extension**: only `md` and `markdown` cards show it by default; other files never do.
+- **Filtered by extension**: `md`, `markdown`, `html` and `htm` cards show it by default; to cover other types, edit the extension list — no code change.
 - **Read-only on the session**: the plugin only reads the file path out of the session event; it never writes to the session or the file.
 
 ## Configuration
 
-Settings → **MD 托管按钮**:
+Settings → **上传到按钮**:
 
 **Targets** (add as many as you like)
 
@@ -51,7 +51,7 @@ If a prompt mentions `{skill}` but no skill is set, the plugin falls back to the
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| Extensions | `md,markdown` | Comma separated; cards for other files get no button |
+| Extensions | `md,markdown,html,htm` | Comma separated; cards for other files get no button |
 
 Three targets for the same file, three destinations:
 
@@ -82,7 +82,7 @@ Path resolution goes through the session query service, the same source the buil
 dsh plugin --profile desktop add link:/path/to/dsh-md-handoff
 ```
 
-`dsh plugin add` also records the package in the profile's `dsh.profile.bundles`. The host half is live immediately; reload the UI (`⌘R`) or restart DSH so the client half loads. Then open Settings and add a target under the `MD 托管按钮` section (the section title is Chinese for now).
+`dsh plugin add` also records the package in the profile's `dsh.profile.bundles`. The host half is live immediately; reload the UI (`⌘R`) or restart DSH so the client half loads. Then open Settings and add a target under the `上传到按钮` section (the section title is Chinese for now).
 
 ### From the plugin market
 
