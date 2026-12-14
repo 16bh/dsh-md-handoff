@@ -21,7 +21,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: ROUTE_PATH,
-    handler: (req, res) => handleRequest(ctx, cache, req, res),
+    handler: (req, res, peer) => handleRequest(ctx, cache, req, res, peer),
   }))
 }
 
@@ -29,13 +29,8 @@ export function apply(ctx) {
 /* route                                                               */
 /* ------------------------------------------------------------------ */
 
-async function handleRequest(ctx, cache, req, res) {
-  let admitted = false
-  try {
-    admitted = isAdmitted(ctx, req)
-  } catch (error) {
-    return sendJson(res, 500, failure('admission_unavailable', String(error?.message ?? error)))
-  }
+async function handleRequest(ctx, cache, req, res, peer) {
+  const admitted = isAdmitted(peer)
   if (!admitted) return sendJson(res, 403, failure('forbidden', '这个接口仅对本机 DSH 界面开放'))
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -157,26 +152,9 @@ function failureStatus(error) {
   return 500
 }
 
-function isAdmitted(ctx, req) {
-  const connection = ctx.connection ?? ctx.get?.('connection')
-  if (!connection) return false
-
-  let authentication
-  try {
-    authentication = ctx.get?.('connection.authentication')
-  } catch {
-    authentication = undefined
-  }
-
-  const refused = (verdict) => verdict !== null && typeof verdict === 'object' && 'rejection' in verdict
-
-  if (typeof connection.requestRejection === 'function') {
-    return connection.requestRejection(req) === undefined
-  }
-  if (typeof connection.admit === 'function') {
-    return !refused(connection.admit(req, authentication))
-  }
-  throw new TypeError('connection exposes neither requestRejection nor admit')
+/** 只放行 webServer 已认证并交给本 handler 的本机 owner 连接。 */
+function isAdmitted(peer) {
+  return peer?.principal.kind === 'owner'
 }
 
 function sendJson(res, status, body) {
