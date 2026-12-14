@@ -1,6 +1,6 @@
 {
   "name": "dsh-md-handoff",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "给对话里的文件交付卡片加一个可配置的「上传到」按钮：点击后按提示词（可选 skill）把该文件路径交给多个目标源之一",
   "type": "module",
   "license": "MIT",
